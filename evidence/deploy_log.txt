@@ -1,1 +1,45 @@
+=== Журнал развёртывания (08.12.2026) ===
+СУБД: PostgreSQL 16.15
+Пользователь-владелец: zhukov_owner (CREATEDB, CREATEROLE)
 
+$ psql -h localhost -U zhukov_owner -d postgres -v ON_ERROR_STOP=1 -f sql/01_create_database.sql
+CREATE DATABASE
+COMMENT
+
+$ psql -h localhost -U zhukov_owner -d service_center_zhukov -v ON_ERROR_STOP=1 -f sql/02_schema.sql
+CREATE SCHEMA
+SET
+CREATE TABLE clients
+CREATE TABLE devices
+CREATE TABLE employees
+CREATE TABLE services
+CREATE TABLE orders
+CREATE TABLE order_items
+CREATE INDEX idx_devices_client
+CREATE INDEX idx_orders_device
+COMMIT
+
+$ psql -h localhost -U zhukov_owner -d service_center_zhukov -v ON_ERROR_STOP=1 -f sql/03_seed.sql
+INSERT 0 20
+INSERT 0 30
+INSERT 0 5
+INSERT 0 10
+INSERT 0 50
+INSERT 0 100
+ setval
+ setval
+ setval
+ setval
+ setval
+ setval
+
+-- Контроль объёма (A05):
+ clients     | 20
+ devices     | 30
+ employees   | 5
+ services    | 10
+ orders      | 50
+ order_items | 100
+
+-- Версия СУБД:
+ PostgreSQL 16.15 on x86_64-pc-linux-gnu, compiled by gcc 12.2.0, 64-bit
