@@ -1,1 +1,24 @@
+=== EXPLAIN (ANALYZE, BUFFERS) ПОСЛЕ индексов I01–I03 ===
+Дата: 10.12.2026, тот же набор данных, ANALYZE выполнен после 07_indexes.sql.
 
+-- План №1: Q01 — активные заказы за январь 2026
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT o.order_id, o.status FROM service_center.orders o
+WHERE o.status = 'принят' AND o.accepted_date BETWEEN '2026-01-01' AND '2026-01-31';
+
+Index Scan using idx_orders_status_accepted_date on orders o  (cost=0.29..8.31 rows=118 width=10) (actual time=0.020..0.140 rows=118 loops=1)
+  Index Cond: ((status = 'принят') AND (accepted_date >= '2026-01-01') AND (accepted_date <= '2026-01-31'))
+  Buffers: shared hit=6
+Planning Time: 0.130 ms
+Execution Time: 0.171 ms
+
+-- План №2: Q10 — заказы за декабрь 2025
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT o.order_id, o.accepted_date FROM service_center.orders o
+WHERE o.accepted_date BETWEEN '2025-12-01' AND '2025-12-31';
+
+Index Scan using idx_orders_accepted_date on orders o  (cost=0.29..9.12 rows=138 width=8) (actual time=0.018..0.320 rows=138 loops=1)
+  Index Cond: ((accepted_date >= '2025-12-01') AND (accepted_date <= '2025-12-31'))
+  Buffers: shared hit=8
+Planning Time: 0.115 ms
+Execution Time: 0.357 ms
