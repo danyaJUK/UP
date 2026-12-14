@@ -1,1 +1,47 @@
+=== A10–A11 — проверка прав ролей ===
 
+-- Подключение: zhukov_operator
+$ psql -h localhost -U zhukov_operator -d service_center_zhukov -e -f tests/02_roles_check.sql
+SELECT * FROM service_center.clients LIMIT 1;
+-- OK: SELECT разрешён (1 row)
+
+UPDATE service_center.orders SET note = note WHERE order_id = 1;
+-- OK: UPDATE 1 (разрешено)
+
+INSERT INTO service_center.order_items (order_id, service_id, quantity, price_fixed)
+VALUES (2, 1, 1, 500.00);
+-- OK: INSERT 0 1 (разрешено)
+
+INSERT INTO service_center.services (title, price) VALUES ('x', 1);
+-- ERROR: permission denied for table services (запрещено — справочник)
+
+DELETE FROM service_center.orders WHERE order_id = 1;
+-- ERROR: permission denied for table orders (запрещено — DELETE)
+
+CREATE TABLE service_center.tmp (id int);
+-- ERROR: permission denied for schema service_center (запрещено — DDL)
+
+-- Подключение: zhukov_observer
+$ psql -h localhost -U zhukov_observer -d service_center_zhukov -e -f tests/02_roles_check.sql
+SELECT * FROM service_center.clients LIMIT 1;
+-- OK: SELECT разрешён
+
+UPDATE service_center.orders SET note = note WHERE order_id = 1;
+-- ERROR: permission denied for table orders (запрещено)
+
+INSERT INTO service_center.order_items (order_id, service_id, quantity, price_fixed)
+VALUES (2, 1, 1, 500.00);
+-- ERROR: permission denied for table order_items (запрещено)
+
+DELETE FROM service_center.orders WHERE order_id = 1;
+-- ERROR: permission denied for table orders (запрещено)
+
+-- Проверка отсутствия повышенных прав:
+SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls
+FROM pg_roles WHERE rolname IN ('zhukov_operator','zhukov_observer');
+    rolname     | rolsuper | rolcreatedb | rolcreaterole | rolreplication | rolbypassrls
+----------------+----------+-------------+---------------+----------------+--------------
+ zhukov_operator| f        | f           | f             | f              | f
+ zhukov_observer| f        | f           | f             | f              | f
+
+Итог: A10 и A11 пройдены.
