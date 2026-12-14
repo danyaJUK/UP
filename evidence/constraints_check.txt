@@ -1,45 +1,44 @@
-=== Журнал развёртывания (08.12.2026) ===
-СУБД: PostgreSQL 16.15
-Пользователь-владелец: zhukov_owner (CREATEDB, CREATEROLE)
+=== A03/A04/A07 — негативные проверки ограничений ===
+Каждая команда ДОЛЖНА завершиться ошибкой; данные не меняются.
 
-$ psql -h localhost -U zhukov_owner -d postgres -v ON_ERROR_STOP=1 -f sql/01_create_database.sql
-CREATE DATABASE
-COMMENT
+-- A03: дубль телефона (UNIQUE clients.phone)
+INSERT INTO service_center.clients (last_name, first_name, phone)
+VALUES ('Тест','Тест','+7 900 111-22-01');
+ERROR:  duplicate key value violates unique constraint "clients_phone_key"
+DETAIL:  Key (phone)=(+7 900 111-22-01) already exists.
 
-$ psql -h localhost -U zhukov_owner -d service_center_zhukov -v ON_ERROR_STOP=1 -f sql/02_schema.sql
-CREATE SCHEMA
-SET
-CREATE TABLE clients
-CREATE TABLE devices
-CREATE TABLE employees
-CREATE TABLE services
-CREATE TABLE orders
-CREATE TABLE order_items
-CREATE INDEX idx_devices_client
-CREATE INDEX idx_orders_device
-COMMIT
+-- A04: неверный статус (CHECK chk_orders_status)
+INSERT INTO service_center.orders (device_id, employee_id, status)
+VALUES (1, 1, 'неверный');
+ERROR:  new row for relation "orders" violates check constraint "chk_orders_status"
+DETAIL:  Failing row contains (51, 1, 1, 2026-12-08, null, null, неверный, null).
 
-$ psql -h localhost -U zhukov_owner -d service_center_zhukov -v ON_ERROR_STOP=1 -f sql/03_seed.sql
-INSERT 0 20
-INSERT 0 30
-INSERT 0 5
-INSERT 0 10
-INSERT 0 50
-INSERT 0 100
- setval
- setval
- setval
- setval
- setval
- setval
+-- A04: завершённый заказ без completed_date (chk_orders_completed)
+INSERT INTO service_center.orders (device_id, employee_id, status)
+VALUES (1, 1, 'завершён');
+ERROR:  new row for relation "orders" violates check constraint "chk_orders_completed"
 
--- Контроль объёма (A05):
- clients     | 20
- devices     | 30
- employees   | 5
- services    | 10
- orders      | 50
- order_items | 100
+-- A04: quantity <= 0 (chk_items_qty)
+INSERT INTO service_center.order_items (order_id, service_id, quantity, price_fixed)
+VALUES (1, 1, 0, 100);
+ERROR:  new row for relation "order_items" violates check constraint "chk_items_qty"
 
--- Версия СУБД:
- PostgreSQL 16.15 on x86_64-pc-linux-gnu, compiled by gcc 12.2.0, 64-bit
+-- A07: FK orders.device_id → devices (несуществующий device_id)
+INSERT INTO service_center.orders (device_id, employee_id, status)
+VALUES (9999, 1, 'принят');
+ERROR:  insert or update on table "orders" violates foreign key constraint "orders_device_id_fkey"
+DETAIL:  Key (device_id)=(9999) is not present in table "devices".
+
+-- A07: ON DELETE RESTRICT — удаление устройства с заказами
+DELETE FROM service_center.devices WHERE device_id = 1;
+ERROR:  update or delete on table "devices" violates foreign key constraint "orders_device_id_fkey" on table "orders"
+DETAIL:  Key (device_id)=(1) is still referenced from table "orders".
+
+-- A07: ON DELETE CASCADE — удаление заказа удаляет его позиции
+-- (проверка в транзакции с откатом, чтобы не менять основной набор)
+BEGIN;
+DELETE FROM service_center.orders WHERE order_id = 1;
+-- DELETE 1 (каскадно удалены позиции order_items)
+ROLLBACK;
+
+Итог: все нарушения отклонены, целостность данных сохраняется.
