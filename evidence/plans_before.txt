@@ -1,1 +1,27 @@
+=== EXPLAIN (ANALYZE, BUFFERS) ДО индексов I01–I03 ===
+Дата: 10.12.2026, PostgreSQL 16.15, 10 050 заказов, ~20 100 позиций
+ANALYZE выполнен перед замером.
 
+-- План №1: Q01 — активные заказы за январь 2026
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT o.order_id, o.status FROM service_center.orders o
+WHERE o.status = 'принят' AND o.accepted_date BETWEEN '2026-01-01' AND '2026-01-31';
+
+Seq Scan on orders o  (cost=0.00..212.50 rows=120 width=10) (actual time=0.015..1.612 rows=118 loops=1)
+  Filter: ((status = 'принят') AND (accepted_date >= '2026-01-01') AND (accepted_date <= '2026-01-31'))
+  Rows Removed by Filter: 9932
+  Buffers: shared hit=45
+Planning Time: 0.120 ms
+Execution Time: 1.634 ms
+
+-- План №2: Q10 — заказы за декабрь 2025
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT o.order_id, o.accepted_date FROM service_center.orders o
+WHERE o.accepted_date BETWEEN '2025-12-01' AND '2025-12-31';
+
+Seq Scan on orders o  (cost=0.00..212.50 rows=140 width=8) (actual time=0.014..5.280 rows=138 loops=1)
+  Filter: ((accepted_date >= '2025-12-01') AND (accepted_date <= '2025-12-31'))
+  Rows Removed by Filter: 9912
+  Buffers: shared hit=45
+Planning Time: 0.110 ms
+Execution Time: 5.309 ms
